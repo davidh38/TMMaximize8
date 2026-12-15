@@ -2,7 +2,6 @@ infra/.terraform/
 infra/*.tfstate
 infra/*.tfstate.*
 infra/*.tfvars
-terraform.tfvars
 .calva/
 .clj-kondo/
 .cpcache/
