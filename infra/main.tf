@@ -22,9 +22,11 @@ resource "aws_instance" "hello" {
   instance_type = "t3.micro"
 
   user_data = templatefile("${path.module}/user-data.sh", {
-    domain = var.domain
-    email  = var.email
+    domain   = var.domain
+    email    = var.email
+    repo_url = var.repo_url
   })
+  user_data_replace_on_change = true
   tags = {
     Name = "terraform-hello"
   }
@@ -34,12 +36,12 @@ resource "aws_instance" "hello" {
   }
 
   # user_data, tags as before
-  depends_on = [aws_eip.app]
+  depends_on = [aws_eip.app, aws_route53_record.www]
 }
 
 
 data "aws_route53_zone" "main" {
-  name = "doppelkopf.me" # your existing hosted zone
+  name = var.domain # your existing hosted zone
 }
 
 
@@ -48,7 +50,7 @@ resource "aws_route53_record" "www" {
   name    = "www.${var.domain}"
   type    = "A"
   ttl     = 300
-  records = [aws_instance.hello.public_ip]
+  records = [aws_eip.app.public_ip]
 }
 
 resource "aws_eip" "app" {
@@ -88,6 +90,14 @@ resource "aws_security_group" "app" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0

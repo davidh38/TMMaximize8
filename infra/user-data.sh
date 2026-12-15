@@ -2,11 +2,12 @@
 set -euo pipefail
 DOMAIN=${domain}
 EMAIL=${email}
+REPO_URL=${repo_url}
 
 dnf install -y certbot openssl
 
 # user the app will run as
-useradd --system --no-create-home doppelkopf || true
+useradd --system --create-home --home-dir /opt/doppelkopf doppelkopf || true
 mkdir -p /etc/doppelkopf
 
 # random keystore password, generated on the server (never in Terraform)
@@ -21,7 +22,7 @@ cat > /usr/local/bin/make-p12.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
 set -a; source /etc/doppelkopf/keystore.env; set +a
-LIVE=/etc/letsencrypt/live/${domain}
+LIVE=/etc/letsencrypt/live/www.${domain}
 
 openssl pkcs12 -export \
   -in "$LIVE/fullchain.pem" -inkey "$LIVE/privkey.pem" \
@@ -36,7 +37,19 @@ chmod 755 /usr/local/bin/make-p12.sh
 
 certbot certonly --standalone --non-interactive --agree-tos \
   --test-cert \
-  -m "$EMAIL" -d "$DOMAIN" -d "www.$DOMAIN" \
+  -m "$EMAIL" -d "www.$DOMAIN" -d "www.$DOMAIN" \
   --deploy-hook /usr/local/bin/make-p12.sh
 
 systemctl enable --now certbot-renew.timer
+
+# Java, git, Clojure CLI
+dnf install -y java-21-amazon-corretto-headless git
+curl -L -o /tmp/linux-install.sh https://github.com/clojure/brew-install/releases/latest/download/linux-install.sh
+bash /tmp/linux-install.sh
+
+
+sudo -u doppelkopf git clone ${repo_url} /opt/doppelkopf/app
+cd /opt/doppelkopf/app
+export HOME=/root
+set -a; source /etc/doppelkopf/keystore.env; set +a
+nohup clojure -X TMMaximize8.core/run > /var/log/doppelkopf.log 2>&1 &
