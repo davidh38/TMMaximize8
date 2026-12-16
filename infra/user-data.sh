@@ -36,8 +36,7 @@ EOF
 chmod 755 /usr/local/bin/make-p12.sh
 
 certbot certonly --standalone --non-interactive --agree-tos \
-  --test-cert \
-  -m "$EMAIL" -d "www.$DOMAIN" -d "www.$DOMAIN" \
+  -m "$EMAIL" -d "www.$DOMAIN" \
   --deploy-hook /usr/local/bin/make-p12.sh
 
 systemctl enable --now certbot-renew.timer
