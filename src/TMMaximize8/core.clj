@@ -15,6 +15,7 @@
 
   (run-jetty handler {:ssl? true
                       :ssl-port 443
+                      :http? false
                       :keystore-type "PKCS12"
                       :keystore "/etc/doppelkopf/keystore.p12"
                       :key-password  (System/getenv "KEYSTORE_PASSWORD")})
