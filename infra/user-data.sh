@@ -47,8 +47,13 @@ curl -L -o /tmp/linux-install.sh https://github.com/clojure/brew-install/release
 bash /tmp/linux-install.sh
 
 
+sysctl -w net.ipv4.ip_unprivileged_port_start=443
 sudo -u doppelkopf git clone ${repo_url} /opt/doppelkopf/app
-cd /opt/doppelkopf/app
+sudo -H -u doppelkopf bash -c '
+  cd /opt/doppelkopf/app || exit 1
+  set -a; source /etc/doppelkopf/keystore.env; set +a
+  nohup /usr/local/bin/clojure -X TMMaximize8.core/run \
+    > /opt/doppelkopf/app.log 2>&1 &
+'
 export HOME=/root
 set -a; source /etc/doppelkopf/keystore.env; set +a
-nohup clojure -X TMMaximize8.core/run > /var/log/doppelkopf.log 2>&1 &
