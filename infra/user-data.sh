@@ -52,7 +52,7 @@ sudo -u doppelkopf git clone ${repo_url} /opt/doppelkopf/app
 sudo -H -u doppelkopf bash -c '
   cd /opt/doppelkopf/app || exit 1
   set -a; source /etc/doppelkopf/keystore.env; set +a
-  nohup /usr/local/bin/clojure -X TMMaximize8.core/run \
+  nohup /usr/local/bin/clojure -X TMMaximize8.core/run :production? true \
     > /opt/doppelkopf/app.log 2>&1 &
 '
 export HOME=/root
