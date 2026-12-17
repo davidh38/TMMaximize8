@@ -2,16 +2,27 @@
 
 (ns TMMaximize8.core
   (:require [ring.adapter.jetty :refer [run-jetty]]
+            [lambdaisland.ornament :as o]
             [hiccup2.core :as h]))
 
+(o/defstyled test :a
+  {:font-size "1rem"
+   :color "#cff9cf"
+   :text-decoration "underline"})
 
+(o/defstyled test2 :h1
+  {:font-size "2rem"
+   :color "navy"})
 
 (defn myhtml []
   (str
    (h/html
-    [:html [:head]
+    [:html [:head
+            [:style (h/raw (o/defined-styles))]]
      [:body
-      [:h1 "Hello World"]]])))
+      (test2 "Hello World")
+      (test {:href "/episodes/interceptors-concepts"} "Freebies")]])))
+
 
 (defn handler [request]
   {:status 200

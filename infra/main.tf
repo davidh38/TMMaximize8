@@ -57,9 +57,6 @@ resource "aws_eip" "app" {
   domain            = "vpc"
   network_interface = aws_network_interface.app.id
   # tags + lifecycle as before
-  lifecycle {
-    prevent_destroy = true # keeps the IP (and your DNS record) stable
-  }
 }
 
 output "public_ip" {
