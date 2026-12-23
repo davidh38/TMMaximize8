@@ -3,27 +3,39 @@ set -euo pipefail
 DOMAIN=${domain}
 EMAIL=${email}
 REPO_URL=${repo_url}
+KC_VERSION=26.8.3
+DB_PASS=$(openssl rand -hex 24)
+ADMIN_PASS=$(openssl rand -hex 16)
 
-dnf install -y certbot openssl
+# 1. Programs
+dnf install -y certbot openssl git unzip java-21-amazon-corretto-headless postgresql18-server
+curl -fL -o /tmp/linux-install.sh https://github.com/clojure/brew-install/releases/latest/download/linux-install.sh
+bash /tmp/linux-install.sh
 
-# user the app will run as
+# 2. Users (both must exist before certbot runs)
 useradd --system --create-home --home-dir /opt/doppelkopf doppelkopf || true
-mkdir -p /etc/doppelkopf
+useradd --system --shell /sbin/nologin keycloak || true
 
-# random keystore password, generated on the server (never in Terraform)
+# 3. Keystore password for Jetty
+mkdir -p /etc/doppelkopf
 if [ ! -f /etc/doppelkopf/keystore.env ]; then
   echo "KEYSTORE_PASSWORD=$(openssl rand -hex 24)" > /etc/doppelkopf/keystore.env
 fi
 chown root:doppelkopf /etc/doppelkopf/keystore.env
 chmod 640 /etc/doppelkopf/keystore.env
 
-# hook: turns the PEM files into a PKCS12 file; certbot runs it after every issue/renewal
+# 4. Certbot runs this after every issue/renewal
 cat > /usr/local/bin/make-p12.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
 set -a; source /etc/doppelkopf/keystore.env; set +a
-LIVE=/etc/letsencrypt/live/www.${domain}
+LIVE=/etc/letsencrypt/live/${domain}
 
+# Keycloak reads the .pem files directly
+chgrp -R keycloak /etc/letsencrypt/live /etc/letsencrypt/archive
+chmod -R g+rX /etc/letsencrypt/live /etc/letsencrypt/archive
+
+# Jetty needs a .p12 file
 openssl pkcs12 -export \
   -in "$LIVE/fullchain.pem" -inkey "$LIVE/privkey.pem" \
   -name doppelkopf -passout env:KEYSTORE_PASSWORD \
@@ -31,29 +43,60 @@ openssl pkcs12 -export \
 chown root:doppelkopf /etc/doppelkopf/keystore.p12.tmp
 chmod 640 /etc/doppelkopf/keystore.p12.tmp
 mv /etc/doppelkopf/keystore.p12.tmp /etc/doppelkopf/keystore.p12
-systemctl try-restart doppelkopf || true
 EOF
 chmod 755 /usr/local/bin/make-p12.sh
 
+# 5. Certificate
 certbot certonly --standalone --non-interactive --agree-tos \
-  -m "$EMAIL" -d "www.$DOMAIN" \
+  -m "$EMAIL" -d "$DOMAIN" \
   --deploy-hook /usr/local/bin/make-p12.sh
-
 systemctl enable --now certbot-renew.timer
 
-# Java, git, Clojure CLI
-dnf install -y java-21-amazon-corretto-headless git
-curl -L -o /tmp/linux-install.sh https://github.com/clojure/brew-install/releases/latest/download/linux-install.sh
-bash /tmp/linux-install.sh
-
-
+# 6. App
 sysctl -w net.ipv4.ip_unprivileged_port_start=443
-sudo -u doppelkopf git clone ${repo_url} /opt/doppelkopf/app
+sudo -H -u doppelkopf git clone "$REPO_URL" /opt/doppelkopf/app
 sudo -H -u doppelkopf bash -c '
   cd /opt/doppelkopf/app || exit 1
   set -a; source /etc/doppelkopf/keystore.env; set +a
   nohup /usr/local/bin/clojure -X TMMaximize8.core/run :production? true \
     > /opt/doppelkopf/app.log 2>&1 &
 '
-export HOME=/root
-set -a; source /etc/doppelkopf/keystore.env; set +a
+
+# 7. Postgres and the Keycloak database
+cd /tmp
+postgresql-setup --initdb
+sed -i 's/ident$/scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
+systemctl enable --now postgresql
+sudo -u postgres psql -c "CREATE USER keycloak WITH PASSWORD '$DB_PASS'"
+sudo -u postgres psql -c "CREATE DATABASE keycloak OWNER keycloak"
+
+# 8. Keycloak
+curl -fLO https://github.com/keycloak/keycloak/releases/download/$KC_VERSION/keycloak-$KC_VERSION.zip
+unzip -q keycloak-$KC_VERSION.zip -d /opt
+mv /opt/keycloak-$KC_VERSION /opt/keycloak
+cat >> /opt/keycloak/conf/keycloak.conf <<EOF
+
+db=postgres
+db-url=jdbc:postgresql://localhost:5432/keycloak
+db-username=keycloak
+hostname=https://$DOMAIN:8443
+https-port=8443
+https-certificate-file=/etc/letsencrypt/live/$DOMAIN/fullchain.pem
+https-certificate-key-file=/etc/letsencrypt/live/$DOMAIN/privkey.pem
+EOF
+chown -R keycloak: /opt/keycloak
+
+# 9. Keycloak passwords
+install -o root -g keycloak -m 640 /dev/null /etc/keycloak.env
+cat > /etc/keycloak.env <<EOF
+KC_DB_PASSWORD=$DB_PASS
+KC_BOOTSTRAP_ADMIN_USERNAME=admin
+KC_BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASS
+EOF
+
+# 10. Start Keycloak
+sudo -H -u keycloak bash -c '
+  cd /opt/keycloak || exit 1
+  set -a; source /etc/keycloak.env; set +a
+  nohup bin/kc.sh start --verbose > /opt/keycloak/keycloak.log 2>&1 &
+'

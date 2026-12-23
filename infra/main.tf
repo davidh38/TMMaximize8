@@ -17,12 +17,16 @@ data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
+locals {
+  domain = "${var.sub_domain}.${var.root_domain}"
+}
+
 resource "aws_instance" "hello" {
   ami           = data.aws_ssm_parameter.al2023.value
-  instance_type = "t3.micro"
+  instance_type = "t3.small"
 
   user_data = templatefile("${path.module}/user-data.sh", {
-    domain   = var.domain
+    domain   = local.domain
     email    = var.email
     repo_url = var.repo_url
   })
@@ -41,13 +45,13 @@ resource "aws_instance" "hello" {
 
 
 data "aws_route53_zone" "main" {
-  name = var.domain # your existing hosted zone
+  name = var.root_domain # your existing hosted zone
 }
 
 
 resource "aws_route53_record" "www" {
   zone_id = data.aws_route53_zone.main.zone_id
-  name    = "www.${var.domain}"
+  name    = local.domain
   type    = "A"
   ttl     = 300
   records = [aws_eip.app.public_ip]
@@ -94,6 +98,15 @@ resource "aws_security_group" "app" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
+  ingress {
+    from_port   = 8443
+    to_port     = 8443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+
 
   egress {
     from_port   = 0
