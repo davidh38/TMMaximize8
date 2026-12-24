@@ -26,10 +26,25 @@
       (test {:href "/episodes/interceptors-concepts"} "Freebies")]])))
 
 
+;(defn handler [request]
+  ;{:status 200
+   ;:headers {"Content-Type" "text/html"}
+   ;:body (myhtml)})
+;
 (defn handler [request]
-  {:status 200
-   :headers {"Content-Type" "text/html"}
-   :body (myhtml)})
+  (case (:uri request)
+    "/" (response "Welcome")
+
+    "/dashboard"
+    ((auth/wrap-authenticated dashboard) request)
+
+    "/authenticated"
+    (response "Authentication callback completed")
+
+    "/logout"
+    (assoc (redirect "/") :session nil)
+
+    {:status 404 :body "Not found"}))
 
 
 
