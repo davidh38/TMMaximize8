@@ -10,7 +10,7 @@
    [java.net URL]))
 
 (def issuer
-  "http://localhost:8080/realms/doppelkopf")
+  "https://mmm.doppelkopf.me/realms/doppelkopf")
 
 (def config
   {:keycloak
