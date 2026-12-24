@@ -1,7 +1,7 @@
 (ns TMMaximize8.core
   (:require [ring.adapter.jetty :refer [run-jetty]]
             [lambdaisland.ornament :as o]
-            [tm-maximize8.auth :as auth]
+            [auth :as auth]
             [ring.middleware.session :refer [wrap-session]]
             [ring.middleware.params :refer [wrap-params]]
             [ring.util.response :refer [response redirect]]
