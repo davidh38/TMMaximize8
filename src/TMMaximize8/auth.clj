@@ -20,7 +20,7 @@
     :access-token-uri
     (str issuer "/protocol/openid-connect/token")
 
-    :client-id "myclient"
+    :client-id "doppelkopf-web"
     :client-secret (System/getenv "KEYCLOAK_CLIENT_SECRET")
     :scopes ["openid" "profile" "email"]
     :pkce? true
