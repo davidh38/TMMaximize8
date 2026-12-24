@@ -9,8 +9,7 @@
    [com.nimbusds.openid.connect.sdk.validators IDTokenValidator]
    [java.net URL]))
 
-(def issuer
-  "https://mmm.doppelkopf.me:8443/realms/doppelkopf")
+(def issuer        (System/getenv "KEYCLOAK_ISSUER"))
 
 (def config
   {:keycloak
@@ -20,7 +19,7 @@
     :access-token-uri
     (str issuer "/protocol/openid-connect/token")
 
-    :client-id "doppelkopf-web"
+    :client-id      (System/getenv "KEYCLOAK_CLIENT_ID")
     :client-secret (System/getenv "KEYCLOAK_CLIENT_SECRET")
     :scopes ["openid" "profile" "email"]
     :pkce? true

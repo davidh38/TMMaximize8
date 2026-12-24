@@ -4,6 +4,10 @@ DOMAIN=${domain}
 EMAIL=${email}
 REPO_URL=${repo_url}
 KC_VERSION=26.8.3
+KC_PORT=8443
+KC_URL=https://$DOMAIN:$KC_PORT
+REALM=doppelkopf
+CLIENT_ID=doppelkopf-web
 DB_PASS=$(openssl rand -hex 24)
 ADMIN_PASS=$(openssl rand -hex 16)
 KEYCLOAK_CLIENT_SECRET=$(openssl rand -hex 32)
@@ -53,15 +57,9 @@ certbot certonly --standalone --non-interactive --agree-tos \
   --deploy-hook /usr/local/bin/make-p12.sh
 systemctl enable --now certbot-renew.timer
 
-# 6. App
+# 6. Download the app (started in step 12)
 sysctl -w net.ipv4.ip_unprivileged_port_start=443
 sudo -H -u doppelkopf git clone "$REPO_URL" /opt/doppelkopf/app
-sudo -H -u doppelkopf bash -c '
-  cd /opt/doppelkopf/app || exit 1
-  set -a; source /etc/doppelkopf/keystore.env; set +a
-  nohup /usr/local/bin/clojure -X TMMaximize8.core/run :production? true \
-    > /opt/doppelkopf/app.log 2>&1 &
-'
 
 # 7. Postgres and the Keycloak database
 cd /tmp
@@ -80,8 +78,8 @@ cat >> /opt/keycloak/conf/keycloak.conf <<EOF
 db=postgres
 db-url=jdbc:postgresql://localhost:5432/keycloak
 db-username=keycloak
-hostname=https://$DOMAIN:8443
-https-port=8443
+hostname=$KC_URL
+https-port=$KC_PORT
 https-certificate-file=/etc/letsencrypt/live/$DOMAIN/fullchain.pem
 https-certificate-key-file=/etc/letsencrypt/live/$DOMAIN/privkey.pem
 EOF
@@ -93,22 +91,19 @@ cat > /etc/keycloak.env <<EOF
 KC_DB_PASSWORD=$DB_PASS
 KC_BOOTSTRAP_ADMIN_USERNAME=admin
 KC_BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASS
-KEYCLOAK_CLIENT_SECRET=$KEYCLOAK_CLIENT_SECRET
 EOF
 
 # 10. Start Keycloak
 sudo -H -u keycloak bash -c '
   cd /opt/keycloak || exit 1
   set -a; source /etc/keycloak.env; set +a
-  nohup bin/kc.sh start --verbose -s secret="$KEYCLOAK_CLIENT_SECRET" > /opt/keycloak/keycloak.log 2>&1 &
+  nohup bin/kc.sh start --verbose > /opt/keycloak/keycloak.log 2>&1 &
 '
 
 # 11. Wait for Keycloak, then create the realm and client
 KCADM=/opt/keycloak/bin/kcadm.sh
-REALM=myrealm
-
 for i in {1..60}; do
-  $KCADM config credentials --server http://localhost:8080 --realm master \
+  $KCADM config credentials --server "$KC_URL" --realm master \
     --user admin --password "$ADMIN_PASS" && break
   sleep 5
 done
@@ -117,7 +112,28 @@ $KCADM create realms -s realm="$REALM" -s enabled=true \
   -s registrationAllowed=true -s resetPasswordAllowed=true
 
 $KCADM create clients -r "$REALM" \
-  -s clientId=clojure-app \
+  -s clientId="$CLIENT_ID" \
   -s publicClient=false \
+  -s directAccessGrantsEnabled=false \
   -s secret="$KEYCLOAK_CLIENT_SECRET" \
-  -s "redirectUris=[\"https://$DOMAIN/callback\"]"
+  -s "redirectUris=[\"https://$DOMAIN/callback\"]" \
+  -s "attributes={\"post.logout.redirect.uris\":\"https://$DOMAIN/\"}"
+
+# 12. Start the app last
+install -o root -g doppelkopf -m 640 /dev/null /etc/doppelkopf/app.env
+cat > /etc/doppelkopf/app.env <<EOF
+APP_URL=https://$DOMAIN
+KEYCLOAK_ISSUER=$KC_URL/realms/$REALM
+KEYCLOAK_CLIENT_ID=$CLIENT_ID
+KEYCLOAK_CLIENT_SECRET=$KEYCLOAK_CLIENT_SECRET
+EOF
+
+sudo -H -u doppelkopf bash -c '
+  cd /opt/doppelkopf/app || exit 1
+  set -a
+  source /etc/doppelkopf/keystore.env
+  source /etc/doppelkopf/app.env
+  set +a
+  nohup /usr/local/bin/clojure -X TMMaximize8.core/run :production? true \
+    > /opt/doppelkopf/app.log 2>&1 &
+'
