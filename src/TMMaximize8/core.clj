@@ -1,6 +1,10 @@
 (ns TMMaximize8.core
   (:require [ring.adapter.jetty :refer [run-jetty]]
             [lambdaisland.ornament :as o]
+            [tm-maximize8.auth :as auth]
+            [ring.middleware.session :refer [wrap-session]]
+            [ring.middleware.params :refer [wrap-params]]
+            [ring.util.response :refer [response redirect]]
             [hiccup2.core :as h]))
 
 (o/defstyled test :a
@@ -29,10 +33,12 @@
 
 
 
-
 (defn run [{:keys [production?]}]
   (run-jetty
-   handler
+   (-> handler
+       auth/wrap-keycloak
+       wrap-session
+       wrap-params)
    (if production?
      {:ssl? true
       :ssl-port 443
@@ -44,6 +50,4 @@
       :port 8080
       :ssl? false
       :http? true})))
-
-
 
