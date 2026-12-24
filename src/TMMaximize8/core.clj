@@ -1,5 +1,3 @@
-
-
 (ns TMMaximize8.core
   (:require [ring.adapter.jetty :refer [run-jetty]]
             [lambdaisland.ornament :as o]
@@ -28,6 +26,7 @@
   {:status 200
    :headers {"Content-Type" "text/html"}
    :body (myhtml)})
+
 
 
 

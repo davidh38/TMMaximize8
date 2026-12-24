@@ -6,6 +6,7 @@ REPO_URL=${repo_url}
 KC_VERSION=26.8.3
 DB_PASS=$(openssl rand -hex 24)
 ADMIN_PASS=$(openssl rand -hex 16)
+KEYCLOAK_CLIENT_SECRET=$(openssl rand -hex 32)
 
 # 1. Programs
 dnf install -y certbot openssl git unzip java-21-amazon-corretto-headless postgresql18-server
@@ -92,11 +93,31 @@ cat > /etc/keycloak.env <<EOF
 KC_DB_PASSWORD=$DB_PASS
 KC_BOOTSTRAP_ADMIN_USERNAME=admin
 KC_BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASS
+KEYCLOAK_CLIENT_SECRET=$KEYCLOAK_CLIENT_SECRET
 EOF
 
 # 10. Start Keycloak
 sudo -H -u keycloak bash -c '
   cd /opt/keycloak || exit 1
   set -a; source /etc/keycloak.env; set +a
-  nohup bin/kc.sh start --verbose > /opt/keycloak/keycloak.log 2>&1 &
+  nohup bin/kc.sh start --verbose -s secret="$KEYCLOAK_CLIENT_SECRET" > /opt/keycloak/keycloak.log 2>&1 &
 '
+
+# 11. Wait for Keycloak, then create the realm and client
+KCADM=/opt/keycloak/bin/kcadm.sh
+REALM=myrealm
+
+for i in {1..60}; do
+  $KCADM config credentials --server http://localhost:8080 --realm master \
+    --user admin --password "$ADMIN_PASS" && break
+  sleep 5
+done
+
+$KCADM create realms -s realm="$REALM" -s enabled=true \
+  -s registrationAllowed=true -s resetPasswordAllowed=true
+
+$KCADM create clients -r "$REALM" \
+  -s clientId=clojure-app \
+  -s publicClient=false \
+  -s secret="$KEYCLOAK_CLIENT_SECRET" \
+  -s "redirectUris=[\"https://$DOMAIN/callback\"]"
