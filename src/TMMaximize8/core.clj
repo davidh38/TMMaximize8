@@ -31,6 +31,11 @@
    ;:headers {"Content-Type" "text/html"}
    ;:body (myhtml)})
 ;
+(defn dashboard [request]
+  (response "Welcome to your dashboard!"))
+
+
+
 (defn handler [request]
   (case (:uri request)
     "/" (response "Welcome")
