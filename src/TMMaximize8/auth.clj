@@ -10,7 +10,7 @@
    [java.net URL]))
 
 (def issuer
-  "https://mmm.doppelkopf.me/realms/doppelkopf")
+  "https://mmm.doppelkopf.me:8443/realms/doppelkopf")
 
 (def config
   {:keycloak
