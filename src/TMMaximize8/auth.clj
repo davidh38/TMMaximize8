@@ -1,4 +1,4 @@
-(ns tm-maximize8.auth
+(ns TMMaximize8.auth
   (:require
    [ring.middleware.oauth2 :refer [wrap-oauth2]]
    [ring.util.response :refer [redirect]])
