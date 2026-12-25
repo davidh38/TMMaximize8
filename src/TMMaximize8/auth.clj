@@ -27,6 +27,15 @@
     :redirect-uri "/callback"
     :landing-uri "/authenticated"}})
 
+(defn logout [request]
+  (let [id-token (get-in request [:oauth2/access-tokens :keycloak :id-token])
+        params   (cond-> {"client_id" client-id
+                          "post_logout_redirect_uri" (str app-url "/")}
+                   id-token (assoc "id_token_hint" id-token))]
+    (assoc (redirect (str issuer "/protocol/openid-connect/logout?"
+                          (form-encode params)))
+           :session nil)))
+
 (defn wrap-keycloak [handler]
   (wrap-oauth2 handler config))
 

@@ -47,7 +47,9 @@
     (response "Authentication callback completed")
 
     "/logout"
-    (assoc (redirect "/") :session nil)
+    (auth/logout request)
+
+
 
     {:status 404 :body "Not found"}))
 
