@@ -10,6 +10,8 @@
    [java.net URL]))
 
 (def issuer        (System/getenv "KEYCLOAK_ISSUER"))
+(def client-id (System/getenv "KEYCLOAK_CLIENT_ID"))
+(def app-url   (System/getenv "APP_URL"))
 
 (def config
   {:keycloak
