@@ -109,12 +109,14 @@ for i in {1..60}; do
 done
 
 $KCADM create realms -s realm="$REALM" -s enabled=true \
-  -s registrationAllowed=true -s resetPasswordAllowed=true
+  -s registrationAllowed=true -s resetPasswordAllowed=true \
+  -s verifyEmail=true
 
 get_param() {
   aws ssm get-parameter --region eu-central-1 --name "$1" \
     --with-decryption --query Parameter.Value --output text
 }
+
 SMTP_USER=$(get_param /doppelkopf/smtp-user)
 SMTP_PASS=$(get_param /doppelkopf/smtp-password)
 
