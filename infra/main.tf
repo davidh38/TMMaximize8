@@ -40,7 +40,8 @@ resource "aws_instance" "hello" {
   }
 
   # user_data, tags as before
-  depends_on = [aws_eip.app, aws_route53_record.www]
+  iam_instance_profile = aws_iam_instance_profile.server.name
+  depends_on           = [aws_eip.app, aws_route53_record.www, aws_iam_role_policy.server] 
 }
 
 
@@ -119,5 +120,36 @@ resource "aws_security_group" "app" {
 resource "aws_network_interface" "app" {
   subnet_id       = data.aws_subnet.default.id
   security_groups = [aws_security_group.app.id]
+}
+
+data "aws_caller_identity" "current" {}
+
+resource "aws_iam_role" "server" {
+  name = "doppelkopf-server"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "ec2.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "server" {
+  role = aws_iam_role.server.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "ssm:GetParameter"
+      Resource = "arn:aws:ssm:eu-central-1:${data.aws_caller_identity.current.account_id}:parameter/doppelkopf/*"
+    }]
+  })
+}
+
+resource "aws_iam_instance_profile" "server" {
+  name = "doppelkopf-server"
+  role = aws_iam_role.server.name
 }
 

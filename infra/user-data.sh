@@ -111,6 +111,19 @@ done
 $KCADM create realms -s realm="$REALM" -s enabled=true \
   -s registrationAllowed=true -s resetPasswordAllowed=true
 
+get_param() {
+  aws ssm get-parameter --region eu-central-1 --name "$1" \
+    --with-decryption --query Parameter.Value --output text
+}
+SMTP_USER=$(get_param /doppelkopf/smtp-user)
+SMTP_PASS=$(get_param /doppelkopf/smtp-password)
+
+$KCADM update "realms/$REALM" -s "smtpServer={
+  \"from\":\"noreply@doppelkopf.me\",
+  \"host\":\"email-smtp.eu-central-1.amazonaws.com\",
+  \"port\":\"587\", \"starttls\":\"true\", \"auth\":\"true\",
+  \"user\":\"$SMTP_USER\", \"password\":\"$SMTP_PASS\"}"
+
 $KCADM create clients -r "$REALM" \
   -s clientId="$CLIENT_ID" \
   -s publicClient=false \
