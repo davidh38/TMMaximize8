@@ -3,6 +3,7 @@
    [ring.middleware.oauth2 :refer [wrap-oauth2]]
    [ring.util.response :refer [redirect]])
   (:import
+   [ring.util.codec :refer [form-encode]]
    [com.nimbusds.jwt SignedJWT]
    [com.nimbusds.jose JWSAlgorithm]
    [com.nimbusds.oauth2.sdk.id Issuer ClientID]
