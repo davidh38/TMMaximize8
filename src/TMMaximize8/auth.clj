@@ -1,5 +1,6 @@
 (ns TMMaximize8.auth
   (:require
+   [ring.util.codec :refer [form-encode]]
    [ring.middleware.oauth2 :refer [wrap-oauth2]]
    [ring.util.response :refer [redirect]])
   (:import
